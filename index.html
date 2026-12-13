@@ -69,7 +69,7 @@ window.onerror = function (m, s, l) {
 };
 // Offline-Cache vorerst abgeschaltet: alte Registrierungen entfernen.
 if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-  navigator.serviceWorker.getRegistrations().then(function (rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); });
+  navigator.serviceWorker.getRegistrations().then(function (rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); })["catch"](function () {});
 }
 </script>
 </head>
