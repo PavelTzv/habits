@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<meta name="theme-color" content="#f2f2f7">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Habits</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#f2f2f7;color:#1c1c1e;font-family:-apple-system,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+body{padding:16px 12px 40px}
+button{-webkit-appearance:none;border:0;font:inherit;color:inherit;background:none;padding:0;cursor:pointer;text-align:left}
+input{-webkit-appearance:none;font:inherit;font-size:16px;color:#1c1c1e}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.muted{color:#8e8e93}
+/* Raster im GitHub-Layout */
+.months{position:relative;height:14px}
+.months span,.days span{position:absolute;font-size:10px;color:#8e8e93;line-height:1}
+.gr{display:-webkit-box;display:flex}
+.days{position:relative;-webkit-box-flex:0;flex:none}
+.grid{display:grid;grid-auto-flow:column}
+.c{background:#ebebf0;border-radius:3px}
+.l1{background:rgba(28,28,30,.22)}.l2{background:rgba(28,28,30,.45)}.l3{background:rgba(28,28,30,.7)}.l4{background:#1c1c1e}
+.lx{visibility:hidden}
+.t{box-shadow:0 0 0 1.5px #fff,0 0 0 3px #8e8e93}
+.legend{display:flex;justify-content:flex-end;align-items:center;margin-top:10px;font-size:10px;color:#8e8e93}
+.legend i{display:inline-block;width:10px;height:10px;margin-left:3px}
+.legend b{font-weight:400;margin:0 3px}
+/* Habit-Karten */
+.row{display:flex;align-items:center;margin-bottom:12px}
+.name{-webkit-box-flex:1;flex:1;min-width:0;display:block}
+.name b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name span{font-size:13px;color:#8e8e93}
+.chk{width:34px;height:34px;border-radius:17px;border:2px solid;color:transparent;font-size:16px;font-weight:700;text-align:center;-webkit-box-flex:0;flex:none}
+.chk.on{color:#fff}
+.add{display:block;width:100%;padding:14px;background:#fff;border-radius:14px;color:#007aff;font-weight:600;text-align:center}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding:0 4px;font-size:13px}
+.foot button{color:#007aff}
+.empty{text-align:center;padding:16px 0}
+/* Bottom-Sheet */
+#bg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.3);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#f2f2f7;border-radius:14px 14px 0 0;padding:0 12px 28px;max-height:92%;overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(100%);transition:transform .3s}
+.open #bg{opacity:1;visibility:visible}.open #sheet{transform:none}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:14px 4px}
+.sh button{color:#007aff;font-size:16px}
+.sh .done{font-weight:600}
+.sh b{font-size:16px}
+.lbl{font-size:12px;color:#8e8e93;text-transform:uppercase;margin:16px 4px 6px}
+.field{display:block;width:100%;border:0;border-radius:10px;padding:12px;background:#fff;margin-bottom:8px}
+.sw{background:#fff;border-radius:10px;padding:10px 4px 4px 10px}
+.sw button{display:inline-block;width:36px;height:36px;border-radius:18px;margin:0 6px 6px 0}
+.sw .sel{box-shadow:0 0 0 2px #fff,0 0 0 4px #1c1c1e}
+.btn{display:block;width:100%;padding:13px;border-radius:10px;background:#fff;text-align:center;color:#007aff;margin-bottom:8px}
+.btn.red{color:#ff3b30}
+.hint{font-size:12px;color:#8e8e93;margin:4px 4px 0;line-height:1.4}
+textarea.field{height:140px;font:11px Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="card"><div id="allw"></div>
+  <div class="legend">Weniger<b></b><i class="c"></i><i class="c l1"></i><i class="c l2"></i><i class="c l3"></i><i class="c l4"></i><b></b>Mehr</div>
+</div>
+<div id="list"></div>
+<button class="add" id="add">Neues Habit</button>
+<div class="foot"><span class="muted" id="status"></span><button id="set">Einstellungen</button></div>
+
+<div id="bg"></div>
+<div id="sheet"></div>
+
+<script>
+// Bewusst ohne neuere JS-Features, damit Safari auf iOS 12 alles ausführen kann.
+var DEMO = location.search.indexOf('demo') > -1;
+var KEY = DEMO ? 'habits_demo2' : 'habits_v2';
+var COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#30b0c7', '#007aff', '#5856d6', '#af52de', '#ff2d55', '#a2845e', '#8e8e93'];
+var MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+var WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+// Datenmodell: habits = [{id, name, color, ts, del}], log[tag][id] = Zeitstempel (positiv = erledigt, negativ = zurückgenommen).
+// Die Zeitstempel erlauben es, Änderungen von mehreren Geräten zusammenzuführen (neuere Änderung gewinnt).
+var state = loadJSON(KEY) || migrate(loadJSON('habits_v1')) || (DEMO ? demo() : { v: 2, habits: [], log: {} });
+var cfg = loadJSON('habits_sync') || {};
+
+function loadJSON(k) { try { var s = localStorage.getItem(k); if (s) return JSON.parse(s); } catch (e) {} return null; }
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { alert('Speichern fehlgeschlagen.'); } }
+function migrate(o) {
+  if (!o || !o.habits) return null;
+  var s = { v: 2, habits: [], log: {} };
+  for (var i = 0; i < o.habits.length; i++) s.habits.push({ id: o.habits[i].id, name: o.habits[i].name, color: COLORS[(i * 3) % COLORS.length], ts: 1 });
+  for (var k in o.log) { s.log[k] = {}; for (var id in o.log[k]) s.log[k][id] = 1; }
+  return s;
+}
+function now() { return Date.now(); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function today() { var d = new Date(); d.setHours(12, 0, 0, 0); return d; }
+function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function $(id) { return document.getElementById(id); }
+
+function habits() { return state.habits.filter(function (h) { return !h.del; }); }
+function habit(id) { return state.habits.filter(function (h) { return h.id === id; })[0]; }
+function isDone(id, k) { var l = state.log[k]; return !!(l && l[id] > 0); }
+function changed() { saveLocal(); render(); clearTimeout(changed.t); changed.t = setTimeout(sync, 1500); }
+function toggle(id, k) {
+  var l = state.log[k] || (state.log[k] = {});
+  l[id] = isDone(id, k) ? -now() : now();
+  changed();
+}
+function streak(id) {
+  var d = today();
+  if (!isDone(id, key(d))) d = addDays(d, -1);
+  var n = 0;
+  while (isDone(id, key(d))) { n++; d = addDays(d, -1); }
+  return n;
+}
+function doneCount(k, hs) { var n = 0; for (var i = 0; i < hs.length; i++) if (isDone(hs[i].id, k)) n++; return n; }
+
+// Raster wie bei GitHub: Spalten = Wochen, Zeilen = Mo bis So.
+function buildGrid(el, cell, gap, labels, cellFn, id) {
+  var L = labels ? 22 : 0, step = cell + gap;
+  var weeks = Math.max(1, Math.floor((el.clientWidth - L + gap) / step));
+  var t = today(), tk = key(t);
+  var start = addDays(t, -((t.getDay() + 6) % 7) - 7 * (weeks - 1));
+  var cells = '', months = '', lastM = -1;
+  for (var i = 0; i < weeks * 7; i++) {
+    var d = addDays(start, i), k = key(d), col = Math.floor(i / 7);
+    if (i % 7 === 0 && d.getMonth() !== lastM) {
+      if (col < weeks - 1) months += '<span style="left:' + col * step + 'px">' + MONTHS[d.getMonth()] + '</span>';
+      lastM = d.getMonth();
+    }
+    var x = k > tk ? null : cellFn(k);
+    cells += !x ? '<div class="c lx"></div>' : '<div class="c' + (x.c ? ' ' + x.c : '') + (k === tk ? ' t' : '') + '" data-k="' + k + '"' + (x.s ? ' style="' + x.s + '"' : '') + '></div>';
+  }
+  var days = '';
+  if (labels) for (var r = 0; r < 7; r += 2) days += '<span style="top:' + (r * step + (cell - 10) / 2) + 'px">' + WD[(r + 1) % 7] + '</span>';
+  el.innerHTML = (labels ? '<div class="months" style="margin-left:' + L + 'px">' + months + '</div>' : '') +
+    '<div class="gr">' + (labels ? '<div class="days" style="width:' + L + 'px">' + days + '</div>' : '') +
+    '<div class="grid"' + (id ? ' data-id="' + id + '"' : '') + ' style="grid-template-rows:repeat(7,' + cell + 'px);grid-auto-columns:' + cell + 'px;grid-gap:' + gap + 'px">' +
+    cells + '</div></div>';
+}
+
+function render() {
+  var hs = habits(), n = hs.length, tk = key(today());
+  buildGrid($('allw'), 12, 3, true, function (k) {
+    var d = doneCount(k, hs);
+    return { c: d === 0 || !n ? '' : 'l' + Math.min(4, Math.ceil(d / n * 4)) };
+  });
+  var html = n ? '' : '<div class="card empty muted">Noch keine Habits.</div>';
+  for (var i = 0; i < n; i++) {
+    var h = hs[i], s = streak(h.id), on = isDone(h.id, tk);
+    html += '<div class="card"><div class="row">' +
+      '<button class="name" data-edit="' + h.id + '"><b>' + esc(h.name) + '</b><span>' +
+      (s ? s + (s === 1 ? ' Tag' : ' Tage') + ' in Folge' : 'Noch kein Streak') + '</span></button>' +
+      '<button class="chk' + (on ? ' on' : '') + '" data-chk="' + h.id + '" style="border-color:' + h.color + (on ? ';background:' + h.color : '') + '">✓</button>' +
+      '</div><div class="hw" data-id="' + h.id + '"></div></div>';
+  }
+  $('list').innerHTML = html;
+  var ws = $('list').querySelectorAll('.hw');
+  for (var j = 0; j < ws.length; j++) {
+    (function (w) {
+      var id = w.getAttribute('data-id'), col = habit(id).color;
+      buildGrid(w, 10, 3, false, function (k) { return { s: isDone(id, k) ? 'background:' + col : '' }; }, id);
+    })(ws[j]);
+  }
+}
+
+// ---------- Bottom-Sheets ----------
+function openSheet(html) { $('sheet').innerHTML = html; document.body.className = 'open'; }
+function closeSheet() { document.body.className = ''; var a = document.activeElement; if (a && a.blur) a.blur(); }
+$('bg').onclick = closeSheet;
+
+function editSheet(id) {
+  var h = id ? habit(id) : null, sel = h ? h.color : COLORS[habits().length % COLORS.length];
+  var sw = '';
+  for (var i = 0; i < COLORS.length; i++) sw += '<button data-col="' + COLORS[i] + '" class="' + (COLORS[i] === sel ? 'sel' : '') + '" style="background:' + COLORS[i] + '"></button>';
+  openSheet('<div class="sh"><button data-act="close">Abbrechen</button><b>' + (h ? 'Bearbeiten' : 'Neues Habit') + '</b><button class="done" data-act="save">Fertig</button></div>' +
+    '<input class="field" id="nm" placeholder="Name, z. B. Lesen" autocomplete="off">' +
+    '<div class="lbl">Farbe</div><div class="sw" id="sw">' + sw + '</div>' +
+    (h ? '<div class="lbl">&nbsp;</div><button class="btn red" data-act="del">Habit löschen</button>' : ''));
+  $('nm').value = h ? h.name : '';
+  $('sheet').setAttribute('data-id', id || '');
+  $('sheet').setAttribute('data-col', sel);
+}
+function settingsSheet() {
+  openSheet('<div class="sh"><span></span><b>Einstellungen</b><button class="done" data-act="close">Fertig</button></div>' +
+    '<div class="lbl">Sync über GitHub</div>' +
+    '<input class="field" id="so" placeholder="GitHub-Name" autocapitalize="off" autocorrect="off">' +
+    '<input class="field" id="sr" placeholder="Repo, z. B. habits-data" autocapitalize="off" autocorrect="off">' +
+    '<input class="field" id="st" type="password" placeholder="Token" autocapitalize="off" autocorrect="off">' +
+    '<button class="btn" data-act="savesync">Speichern und synchronisieren</button>' +
+    '<div class="hint">Fine-grained Token, nur für das Daten-Repo, Berechtigung „Contents: Read and write“. Er wird nur auf diesem Gerät gespeichert.</div>' +
+    '<div class="lbl">Backup</div>' +
+    '<button class="btn" data-act="exp">Backup exportieren</button>' +
+    '<button class="btn" data-act="imp">Backup importieren</button>' +
+    '<textarea class="field" id="bk" style="display:none" placeholder="Backup-Text hier einfügen"></textarea>' +
+    '<button class="btn" id="bkok" data-act="impok" style="display:none">Importieren (ersetzt alle Daten)</button>');
+  $('so').value = cfg.owner || ''; $('sr').value = cfg.repo || ''; $('st').value = cfg.token || '';
+}
+
+document.addEventListener('click', function (e) {
+  var el = e.target;
+  while (el && el.getAttribute && !el.getAttribute('data-chk') && !el.getAttribute('data-edit') && !el.getAttribute('data-act') && !el.getAttribute('data-col') && !el.getAttribute('data-k')) el = el.parentNode;
+  if (!el || !el.getAttribute) return;
+  var id, a = el.getAttribute('data-act');
+  if ((id = el.getAttribute('data-chk'))) return toggle(id, key(today()));
+  if ((id = el.getAttribute('data-edit'))) return editSheet(id);
+  if (el.getAttribute('data-col')) {
+    var bs = $('sw').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].className = '';
+    el.className = 'sel';
+    return $('sheet').setAttribute('data-col', el.getAttribute('data-col'));
+  }
+  var k = el.getAttribute('data-k'), gid = el.parentNode && el.parentNode.getAttribute && el.parentNode.getAttribute('data-id');
+  if (k && gid) return toggle(gid, k); // vergangenen Tag nachtragen
+  if (a === 'close') return closeSheet();
+  if (a === 'save') {
+    var name = $('nm').value.replace(/^\s+|\s+$/g, ''), col = $('sheet').getAttribute('data-col'), hid = $('sheet').getAttribute('data-id');
+    if (!name) return $('nm').focus();
+    if (hid) { var h = habit(hid); h.name = name; h.color = col; h.ts = now(); }
+    else state.habits.push({ id: 'h' + now().toString(36), name: name, color: col, ts: now() });
+    closeSheet(); return changed();
+  }
+  if (a === 'del') {
+    var hd = habit($('sheet').getAttribute('data-id'));
+    if (!confirm('„' + hd.name + '“ mit allen Einträgen löschen?')) return;
+    hd.del = true; hd.ts = now();
+    closeSheet(); return changed();
+  }
+  if (a === 'savesync') {
+    cfg = { owner: $('so').value.replace(/\s/g, ''), repo: $('sr').value.replace(/\s/g, ''), token: $('st').value.replace(/\s/g, '') };
+    try { localStorage.setItem('habits_sync', JSON.stringify(cfg)); } catch (e2) {}
+    closeSheet(); return sync();
+  }
+  if (a === 'exp') { $('bk').style.display = 'block'; $('bk').value = JSON.stringify(state); $('bk').focus(); return $('bk').select(); }
+  if (a === 'imp') { $('bk').style.display = 'block'; $('bk').value = ''; $('bkok').style.display = 'block'; return $('bk').focus(); }
+  if (a === 'impok') {
+    try {
+      var d = JSON.parse($('bk').value);
+      d = d.v === 2 ? d : migrate(d);
+      if (!d || !d.habits || !d.log) throw 0;
+      state = d; closeSheet(); return changed();
+    } catch (e3) { alert('Ungültiges Backup.'); }
+  }
+});
+$('add').onclick = function () { editSheet(null); };
+$('set').onclick = settingsSheet;
+
+// ---------- Sync über die GitHub-API (Datei habits.json im Daten-Repo) ----------
+function enc(s) { return btoa(unescape(encodeURIComponent(s))); }
+function dec(s) { return decodeURIComponent(escape(atob(s.replace(/\s/g, '')))); }
+function api(method, body) {
+  var url = 'https://api.github.com/repos/' + cfg.owner + '/' + cfg.repo + '/contents/habits.json';
+  return fetch(method === 'GET' ? url + '?t=' + now() : url, {
+    method: method,
+    headers: { 'Authorization': 'token ' + cfg.token, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+}
+function merge(a, b) {
+  var out = { v: 2, habits: [], log: {} }, seen = {}, i, h;
+  var all = a.habits.concat(b.habits);
+  for (i = 0; i < all.length; i++) {
+    h = all[i];
+    if (seen[h.id] === undefined) { seen[h.id] = out.habits.length; out.habits.push(h); }
+    else if ((h.ts || 0) > (out.habits[seen[h.id]].ts || 0)) out.habits[seen[h.id]] = h;
+  }
+  var logs = [a.log, b.log];
+  for (i = 0; i < 2; i++) for (var k in logs[i]) for (var id in logs[i][k]) {
+    var v = logs[i][k][id], o = out.log[k] || (out.log[k] = {});
+    if (o[id] === undefined || Math.abs(v) > Math.abs(o[id])) o[id] = v;
+  }
+  return out;
+}
+var syncing = false, again = false;
+function status(t) { $('status').textContent = t; }
+function sync() {
+  if (DEMO || !cfg.token || !cfg.owner || !cfg.repo) { status(DEMO ? 'Demo' : 'Nur lokal gespeichert'); return; }
+  if (syncing) { again = true; return; }
+  syncing = true; status('Synchronisiere …');
+  api('GET').then(function (r) {
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(r.status === 401 ? 'Token ungültig' : 'Fehler ' + r.status);
+    return r.json();
+  }).then(function (j) {
+    var sha;
+    if (j) {
+      sha = j.sha;
+      var remote = JSON.parse(dec(j.content)), before = JSON.stringify(state);
+      state = merge(state, remote);
+      if (JSON.stringify(state) !== before) { saveLocal(); render(); }
+      if (JSON.stringify(state) === JSON.stringify(merge(remote, remote))) return;
+    }
+    return api('PUT', { message: 'Sync ' + new Date().toISOString(), content: enc(JSON.stringify(state)), sha: sha }).then(function (r) {
+      if (r.status === 409) { again = true; return; }
+      if (!r.ok) throw new Error(r.status === 404 ? 'Repo nicht gefunden' : 'Fehler ' + r.status);
+    });
+  }).then(function () {
+    var d = new Date(); status('Synchronisiert ' + pad(d.getHours()) + ':' + pad(d.getMinutes()));
+  }, function (e) { status('Sync: ' + (e.message || 'offline')); }).then(function () {
+    syncing = false;
+    if (again) { again = false; sync(); }
+  });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); sync(); } });
+window.addEventListener('resize', render);
+if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+
+function demo() {
+  var names = ['Lesen', 'Sport', '2 L Wasser', 'Uni lernen', 'Kein Handy im Bett'];
+  var cols = ['#007aff', '#ff9500', '#30b0c7', '#af52de', '#34c759'];
+  var p = [0.7, 0.5, 0.8, 0.6, 0.4];
+  var s = { v: 2, habits: [], log: {} }, t = today();
+  for (var i = 0; i < names.length; i++) s.habits.push({ id: 'd' + i, name: names[i], color: cols[i], ts: 1 });
+  for (var d = 0; d < 200; d++) {
+    var k = key(addDays(t, -d));
+    for (var j = 0; j < names.length; j++) {
+      if (d === 0 && j > 1) continue;
+      if (d < 6 && j < 3 || Math.random() < p[j] * (d < 60 ? 1.1 : 0.7)) (s.log[k] = s.log[k] || {})['d' + j] = 1;
+    }
+  }
+  return s;
+}
+
+render();
+sync();
+</script>
+</body>
+</html>
