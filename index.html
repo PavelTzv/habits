@@ -59,6 +59,19 @@ input{-webkit-appearance:none;font:inherit;font-size:16px;color:#1c1c1e}
 .hint{font-size:12px;color:#8e8e93;margin:4px 4px 0;line-height:1.4}
 textarea.field{height:140px;font:11px Menlo,monospace}
 </style>
+<script>
+// Zeigt Fehler direkt auf dem Bildschirm an (zur Fehlersuche auf dem iPhone).
+window.onerror = function (m, s, l) {
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#ff3b30;color:#fff;padding:10px;font:13px -apple-system,Helvetica;z-index:99';
+  d.textContent = 'Fehler: ' + m + ' (Zeile ' + l + ')';
+  (document.body || document.documentElement).appendChild(d);
+};
+// Offline-Cache vorerst abgeschaltet: alte Registrierungen entfernen.
+if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+  navigator.serviceWorker.getRegistrations().then(function (rs) { for (var i = 0; i < rs.length; i++) rs[i].unregister(); });
+}
+</script>
 </head>
 <body>
 <div class="card"><div id="allw"></div>
@@ -307,7 +320,6 @@ function sync() {
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); sync(); } });
 window.addEventListener('resize', render);
-if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
 
 function demo() {
   var names = ['Lesen', 'Sport', '2 L Wasser', 'Uni lernen', 'Kein Handy im Bett'];
